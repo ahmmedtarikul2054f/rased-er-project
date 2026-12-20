@@ -1,0 +1,71 @@
+/* Pro Admin ERP Command Center Skin (scoped to .btw-admin-pro) */
+.btw-admin-pro {
+  background:
+    radial-gradient(circle at 0% 0%, rgba(37, 99, 235, 0.08), transparent 36%),
+    radial-gradient(circle at 100% 0%, rgba(251, 191, 36, 0.09), transparent 32%),
+    #eef2f8;
+}
+
+/* Turn inner full-width flat headers into sleek floating banner cards */
+.btw-admin-pro .btw-admin-content > div > header,
+.btw-admin-pro .btw-admin-content > header,
+.btw-admin-pro .btw-admin-content header {
+  border-radius: 20px !important;
+  background: linear-gradient(135deg, #17153b 0%, #1e40af 62%, #2563eb 100%) !important;
+  border: 1px solid rgba(251, 191, 36, 0.25) !important;
+  box-shadow: 0 12px 28px rgba(30, 27, 75, 0.18) !important;
+  margin-bottom: 18px !important;
+  overflow: hidden;
+}
+
+/* Remove double full-screen gray wrapper padding inside admin pages */
+.btw-admin-pro .btw-admin-content > div.min-h-screen {
+  min-height: auto !important;
+  background: transparent !important;
+}
+
+/* Upgrade white cards into modern elevated Bento panels */
+.btw-admin-pro .btw-admin-content .bg-white {
+  border-radius: 18px;
+  border-color: rgba(148, 163, 184, 0.24);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+/* Interactive clickable grid cards hover lift + indigo-gold glow */
+.btw-admin-pro .btw-admin-content button.bg-white,
+.btw-admin-pro .btw-admin-content a.bg-white {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.btw-admin-pro .btw-admin-content button.bg-white:hover,
+.btw-admin-pro .btw-admin-content a.bg-white:hover {
+  transform: translateY(-3px);
+  border-color: rgba(37, 99, 235, 0.45) !important;
+  box-shadow: 0 12px 26px rgba(30, 64, 175, 0.12) !important;
+}
+
+/* Clean soft form inputs inside admin */
+.btw-admin-pro .btw-admin-content input:not([type="checkbox"]):not([type="radio"]),
+.btw-admin-pro .btw-admin-content select,
+.btw-admin-pro .btw-admin-content textarea {
+  border-radius: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btw-admin-pro .btw-admin-content input:focus,
+.btw-admin-pro .btw-admin-content select:focus,
+.btw-admin-pro .btw-admin-content textarea:focus {
+  outline: none;
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+/* Custom thin scrollbar */
+.btw-admin-pro ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.btw-admin-pro ::-webkit-scrollbar-thumb {
+  background: rgba(30, 64, 175, 0.25);
+  border-radius: 999px;
+}

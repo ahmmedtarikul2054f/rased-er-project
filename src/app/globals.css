@@ -1,0 +1,52 @@
+@import "@gravity-ui/uikit/styles/fonts.css";
+@import "@gravity-ui/uikit/styles/styles.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-green: #1e40af;
+  --brand-green-dark: #1e40af;
+  --brand-orange: #ff6600;
+  --brand-canvas: #f3f6f9;
+}
+
+body {
+  background-color: var(--brand-canvas);
+  color: #1e293b;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-hind-siliguri), "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@keyframes marqueeScroll {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+.notice-marquee {
+  display: inline-block;
+  white-space: nowrap;
+  animation: marqueeScroll 22s linear infinite;
+}
+
+.notice-marquee:hover {
+  animation-play-state: paused;
+}
+
+.g-root {
+  --g-font-family-sans: var(--font-hind-siliguri), "Inter", system-ui, sans-serif;
+}
+/* royal-indigo-theme-applied */
+.g-root {
+  --g-color-base-brand: #1e40af;
+  --g-color-base-brand-hover: #1e3a8a;
+  --g-color-text-brand: #1e40af;
+}
+
+/* pearl-lavender-mist-bg */
+body {
+  background: linear-gradient(180deg, #dde4ff 0%, #eceeff 48%, #f3e8ff 100%) !important;
+  background-attachment: fixed !important;
+}

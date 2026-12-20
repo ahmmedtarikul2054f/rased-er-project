@@ -1,0 +1,1 @@
+"use client";import React from "react";import { ThemeProvider, ToasterComponent, ToasterProvider } from "@gravity-ui/uikit";export function Providers({ children }) { return (<ThemeProvider theme="light"><ToasterProvider>{children}<ToasterComponent /></ToasterProvider></ThemeProvider>); }
