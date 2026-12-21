@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useToaster } from "@gravity-ui/uikit";
@@ -105,6 +105,7 @@ function RegisterFormInner() {
           content: "স্বাগতম! আপনার ড্যাশবোর্ডে নিয়ে যাওয়া হচ্ছে...",
           theme: "success",
         });
+        try { localStorage.removeItem("btw_ref_code"); } catch {}
         router.push("/dashboard");
         router.refresh();
       }
@@ -126,7 +127,7 @@ function RegisterFormInner() {
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-orange-50 via-[#f3f6f9] to-emerald-50">
       <header className="bg-gradient-to-r from-[#ff6600] to-[#f97316] text-white py-3.5 shadow-md">
         <div className="max-w-md mx-auto flex items-center justify-center gap-2.5 px-4">
-          <div className="w-8 h-8 rounded-lg bg-white text-[#ff6600] font-extrabold text-xs flex items-center justify-center shadow-sm">
+          <div className="w-8 h-8 rounded-lg bg-[#fbbf24] text-[#1e1b4b] font-black shadow-sm text-xs flex items-center justify-center shadow-sm">
             BD
           </div>
           <div className="text-left">
@@ -301,7 +302,7 @@ function RegisterFormInner() {
 
             <p className="text-center text-xs text-slate-600 pt-1">
               ইতিমধ্যে অ্যাকাউন্ট আছে?{" "}
-              <Link href="/login" className="text-[#ff6600] font-bold hover:underline">
+              <Link href="/login" className="text-[#1e40af] font-bold hover:underline">
                 লগইন করুন
               </Link>
             </p>

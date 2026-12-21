@@ -87,7 +87,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-orange-50 via-[#f3f6f9] to-emerald-50">
       <header className="bg-gradient-to-r from-[#ff6600] to-[#f97316] text-white py-3.5 shadow-md">
         <div className="max-w-md mx-auto flex items-center justify-center gap-2.5 px-4">
-          <div className="w-8 h-8 rounded-lg bg-white text-[#ff6600] font-extrabold text-xs flex items-center justify-center shadow-sm">
+          <div className="w-8 h-8 rounded-lg bg-[#fbbf24] text-[#1e1b4b] font-black shadow-sm text-xs flex items-center justify-center shadow-sm">
             BD
           </div>
           <div className="text-left">
@@ -191,7 +191,7 @@ export default function LoginPage() {
 
             <p className="text-center text-xs text-slate-600 pt-1">
               নতুন ব্যবহারকারী?{" "}
-              <Link href="/register" className="text-[#ff6600] font-bold hover:underline">
+              <Link href="/register" className="text-[#1e40af] font-bold hover:underline">
                 নতুন অ্যাকাউন্ট তৈরি করুন
               </Link>
             </p>
