@@ -57,3 +57,12 @@ export async function getNextNumericUserId() {
   }
   return res.seq;
 }
+export function normalizeBdMobile(raw) {
+  if (!raw) return "";
+  const bnMap = { "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9" };
+  let digits = String(raw).replace(/[০-৯]/g, (d) => bnMap[d]).replace(/\D/g, "");
+  if (digits.startsWith("880") && digits.length === 13) digits = "0" + digits.slice(3);
+  else if (digits.startsWith("88") && digits.length === 13) digits = digits.slice(2);
+  else if (digits.length === 10 && digits.startsWith("1")) digits = "0" + digits;
+  return digits;
+}
