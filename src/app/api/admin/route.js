@@ -227,7 +227,7 @@ export async function POST(req) {
                         $or: [{ referralCode: String(targetUser.referredBy) }, { numericId: Number(targetUser.referredBy) || -1 }],
                     });
                     if (refUser) {
-                        await db.collection("user").updateOne({ _id: refUser._id }, { $inc: { balance: settings.referralBonus } });
+                        await db.collection("user").updateOne({ _id: refUser._id }, { $inc: { balance: (settings.referralEnabled === false || refUser?.referralBlocked ? 0 : (refUser?.customReferralBonus != null ? Number(refUser.customReferralBonus) : Number(settings.referralBonus ?? 20))) } });
                         await db.collection("transactions").insertOne({
                             userId: String(refUser._id),
                             type: "credit",

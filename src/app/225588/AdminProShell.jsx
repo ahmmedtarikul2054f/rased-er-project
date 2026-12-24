@@ -1,5 +1,6 @@
 "use client";
 
+import AdminWithdrawSummaryBanner from "@/components/AdminWithdrawSummaryBanner";
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -25,6 +26,7 @@ export default function AdminProShell({ hasSession, children }) {
             "radial-gradient(circle at 20% 20%, rgba(37,99,235,0.28), transparent 45%), linear-gradient(145deg, #0f172a 0%, #1e1b4b 55%, #1e3a8a 100%)",
         }}
       >
+        <div className="max-w-6xl mx-auto px-4 pt-3"><AdminWithdrawSummaryBanner /><div className="mb-3 flex flex-wrap gap-2"><a href="/225588/refer-control" className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-700 to-blue-600 text-white text-xs font-extrabold shadow no-underline">🎁 রেফার কন্ট্রোল ও মেম্বার ডিলিট/ব্যান →</a></div></div>
         {children}
       </div>
     );
@@ -97,6 +99,7 @@ export default function AdminProShell({ hasSession, children }) {
               ৮টি
             </span>
           </Link>
+          <a href="/225588/refer-control" className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-extrabold no-underline hover:bg-amber-300">🎁 রেফার কন্ট্রোল</a>
 
           <div className="pt-4">
             <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-indigo-300/60">

@@ -1,3 +1,4 @@
+import { getTypingUnlockStatus, getMathUnlockStatus } from "@/lib/task-gates";
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { ObjectId } from "mongodb";

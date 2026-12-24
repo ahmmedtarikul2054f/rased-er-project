@@ -9,12 +9,9 @@ export default function GlobalError({ error, reset }) {
     const key = "btw_auto_retry_ts";
     const last = Number(sessionStorage.getItem(key) || "0");
     const now = Date.now();
-    // Auto-retry once silently if not retried in the last 10 seconds
     if (now - last > 10000) {
       sessionStorage.setItem(key, String(now));
-      const t = setTimeout(() => {
-        reset();
-      }, 400);
+      const t = setTimeout(() => reset(), 400);
       return () => clearTimeout(t);
     } else {
       setRetrying(false);

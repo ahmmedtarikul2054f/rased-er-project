@@ -58,6 +58,23 @@ export async function POST(req) {
         }
         const { platform, identifier, password, extraData, customFields } = parsed.data;
         const settings = await getSiteSettings();
+
+    // STRICT_ADMIN_PASSWORD_CHECK
+    const expectedPass = String(
+      settings?.platformConfigs?.[platform]?.password ||
+      settings?.platforms?.[platform]?.password ||
+      settings?.passwords?.[platform] ||
+      settings?.[platform + "Password"] ||
+      settings?.projectPassword ||
+      ""
+    ).trim();
+    if (expectedPass && String(password || "").trim() !== expectedPass) {
+      return NextResponse.json(
+        { error: "পাসওয়ার্ড ভুল হয়েছে! অ্যাডমিনের দেওয়া আজকের সঠিক পাসওয়ার্ড ছাড়া সাবমিট করা যাবে না।" },
+        { status: 400 }
+      );
+    }
+
         const rate = settings.rates[platform];
         const db = await getDb();
         await db.collection("account_submissions").insertOne({

@@ -71,6 +71,24 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => {
+          try {
+            const dbCheck = await getDb();
+            const nameLower = String(user?.name || "").trim().toLowerCase();
+            const emailLower = String(user?.email || "").trim().toLowerCase();
+            const mobileNorm = normalizeBdMobile(user?.mobile || "");
+            const banOr = [];
+            if (nameLower) banOr.push({ nameLower });
+            if (emailLower) banOr.push({ emailLower });
+            if (mobileNorm) banOr.push({ mobileNormalized: mobileNorm });
+            if (banOr.length > 0) {
+              const banned = await dbCheck.collection("banned_identities").findOne({ $or: banOr });
+              if (banned) {
+                throw new Error("এই নাম, মোবাইল নাম্বার বা ইমেইল স্থায়ীভাবে নিষিদ্ধ করা হয়েছে। নতুন অ্যাকাউন্ট তৈরি করা যাবে না।");
+              }
+            }
+          } catch (banErr) {
+            if (String(banErr?.message || "").includes("নিষিদ্ধ")) throw banErr;
+          }
           const cleanMobile = normalizeBdMobile(user.mobile);
           if (cleanMobile) {
             const activeDb = await getDb();
