@@ -1,5 +1,7 @@
 "use client";
 
+import AdminWithdrawSummaryBanner from "@/components/AdminWithdrawSummaryBanner";
+import AdminUserDeleteBtn from "@/components/AdminUserDeleteBtn";
 import WithdrawDetailsCard from "@/components/WithdrawDetailsCard";
 import ClearSubmissionsButton from "@/components/ClearSubmissionsButton";
 import SubmissionDetailsCard from "@/components/SubmissionDetailsCard";
@@ -46,6 +48,9 @@ export function AdminClient() {
   useEffect(() => {
     if (view === "features_hub") {
       window.location.href = "/225588/features";
+    }
+    if (view === "refer_control") {
+      window.location.href = "/225588/refer-control";
     }
   }, [view]);
   const [selectedUserId, setSelectedUserId] = useState(null);
@@ -177,6 +182,9 @@ export function AdminClient() {
   if (view === "features_hub") {
     return <div className="p-12 text-center text-sm font-bold text-emerald-700">ফিচার কন্ট্রোল ওপেন হচ্ছে...</div>;
   }
+  if (view === "refer_control") {
+    return <div className="p-12 text-center text-sm font-bold text-amber-700">রেফার কন্ট্রোল ওপেন হচ্ছে...</div>;
+  }
 
   if (view === "home") {
     const cards = [
@@ -272,6 +280,16 @@ export function AdminClient() {
         count: 8,
         countLabel: "৮টি ফিচার",
         href: "/225588/features",
+      },
+      {
+        id: "refer_control",
+        title: "রেফার",
+        sub: "রেফার বোনাস • কাস্টম রেট",
+        icon: Gift,
+        badgeClass: "bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-amber-200",
+        count: `৳${formSettings.referralBonus ?? 20}`,
+        countLabel: "বোনাস",
+        href: "/225588/refer-control",
       },
       
       
@@ -767,6 +785,7 @@ export function AdminClient() {
                 className="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold inline-flex items-center gap-1.5"
               >
                 <Settings2 className="w-3.5 h-3.5" />
+        <AdminWithdrawSummaryBanner />
                 <span>উইথড্র সেটিংস</span>
               </button>
               <a
@@ -1134,6 +1153,7 @@ export function AdminClient() {
                 >
                   আপডেট
                 </button>
+                <AdminUserDeleteBtn user={u} onDeleted={load} />
               </div>
             </div>
           ))}

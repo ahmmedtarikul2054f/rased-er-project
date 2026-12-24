@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { Trash2 } from "lucide-react";
 
 export default function AdminUserDeleteBtn({ user, onDeleted }) {
   const [busy, setBusy] = useState(false);
@@ -9,7 +10,11 @@ export default function AdminUserDeleteBtn({ user, onDeleted }) {
 
   const handleDelete = async () => {
     const ok = window.confirm(
-      'সতর্কতা: "' + user.name + '" (#' + (user.numericId || "") + ') কে স্থায়ীভাবে ডিলিট ও ব্যান করবেন?\n\nডিলিট করলে তার কোনো অস্তিত্ব থাকবে না এবং এই নাম, মোবাইল বা ইমেইল দিয়ে আর কখনো অ্যাকাউন্ট করতে পারবে না।'
+      'সতর্কতা: "' +
+        user.name +
+        '" (#' +
+        (user.numericId || "") +
+        ') কে স্থায়ীভাবে ডিলিট ও ব্যান করবেন?\n\nডিলিট করলে তার কোনো অস্তিত্ব থাকবে না এবং এই নাম, মোবাইল বা ইমেইল দিয়ে আর কখনো অ্যাকাউন্ট করতে পারবে না।'
     );
     if (!ok) return;
 
@@ -40,9 +45,11 @@ export default function AdminUserDeleteBtn({ user, onDeleted }) {
       type="button"
       disabled={busy}
       onClick={handleDelete}
-      className="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold transition disabled:opacity-50 cursor-pointer"
+      title="স্থায়ীভাবে ডিলিট ও ব্যান করুন"
+      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer shadow-sm"
     >
-      {busy ? "ডিলিট হচ্ছে..." : "ডিলিট (ব্যান)"}
+      <Trash2 className="w-3.5 h-3.5" />
+      <span>{busy ? "..." : "ডিলিট"}</span>
     </button>
   );
 }
