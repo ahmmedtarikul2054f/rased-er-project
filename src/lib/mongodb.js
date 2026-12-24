@@ -3,66 +3,209 @@ import { MongoClient } from "mongodb";
 const uri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/bangladesh_top_work";
 const dbName = process.env.MONGODB_DB_NAME || "bangladesh_top_work";
 
-const options = {
-  maxPoolSize: 10,
+const CLIENT_OPTIONS = {
+  maxPoolSize: 5,
   minPoolSize: 0,
-  serverSelectionTimeoutMS: 10000,
+  maxIdleTimeMS: 10000,
+  serverSelectionTimeoutMS: 8000,
   connectTimeoutMS: 10000,
   socketTimeoutMS: 20000,
+  heartbeatFrequencyMS: 10000,
+  retryReads: true,
+  retryWrites: true,
 };
 
-function getClient() {
-  if (!global._mongoClient) {
-    global._mongoClient = new MongoClient(uri, options);
-  }
-  return global._mongoClient;
+export function isMongoTransientError(err) {
+  if (!err) return false;
+  const msg = String(err?.message || "") + " " + String(err?.cause?.message || "");
+  const name = String(err?.name || "") + " " + String(err?.cause?.name || "");
+  const code = String(err?.code || err?.body?.code || "");
+  return (
+    /Topology is closed|MongoTopologyClosedError|MongoServerSelectionError|MongoNetworkError|MongoNotConnectedError|PoolClosedError|ECONNRESET|ETIMEDOUT|EPIPE|socket|FAILED_TO_GET_SESSION/i.test(
+      `${name} ${msg} ${code}`
+    )
+  );
 }
 
-export const mongoClient = getClient();
+function isClientDead(client) {
+  if (!client) return true;
+  const topo = client.topology;
+  if (!topo) return false;
+  if (typeof topo.isDestroyed === "function" && topo.isDestroyed()) return true;
+  if (topo.s && (topo.s.state === "closed" || topo.s.state === "closing")) return true;
+  return false;
+}
+
+export function resetMongoClient() {
+  const oldClient = globalThis._mongoClient;
+  globalThis._mongoClient = undefined;
+  globalThis._mongoClientPromise = undefined;
+  if (oldClient) {
+    try {
+      oldClient.close().catch(() => {});
+    } catch {}
+  }
+  return getHealthyClient();
+}
+
+function getHealthyClient() {
+  if (isClientDead(globalThis._mongoClient)) {
+    const old = globalThis._mongoClient;
+    globalThis._mongoClient = new MongoClient(uri, CLIENT_OPTIONS);
+    globalThis._mongoClientPromise = undefined;
+    if (old) {
+      try {
+        old.close().catch(() => {});
+      } catch {}
+    }
+  }
+  return globalThis._mongoClient;
+}
+
+// Export live Proxy so any direct import of mongoClient never holds a closed client
+export const mongoClient = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      const client = getHealthyClient();
+      const value = client[prop];
+      return typeof value === "function" ? value.bind(client) : value;
+    },
+  }
+);
 
 export async function getDb() {
-  try {
-    if (!global._mongoClientPromise) {
-      global._mongoClientPromise = mongoClient.connect().catch((err) => {
-        global._mongoClientPromise = undefined;
-        throw err;
-      });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const client = getHealthyClient();
+      if (!globalThis._mongoClientPromise) {
+        globalThis._mongoClientPromise = client.connect().catch((err) => {
+          globalThis._mongoClientPromise = undefined;
+          throw err;
+        });
+      }
+      const connected = await globalThis._mongoClientPromise;
+      if (isClientDead(connected)) {
+        resetMongoClient();
+        continue;
+      }
+      return connected.db(dbName);
+    } catch (err) {
+      resetMongoClient();
+      if (attempt === 1) throw err;
+      await new Promise((r) => setTimeout(r, 150));
     }
-    const connected = await global._mongoClientPromise;
-    return connected.db(dbName);
-  } catch (err) {
-    global._mongoClientPromise = undefined;
-    throw err;
+  }
+  return getHealthyClient().db(dbName);
+}
+
+export async function withMongoRetry(operation) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const db = await getDb();
+      return await operation(db);
+    } catch (err) {
+      if (attempt === 0 && isMongoTransientError(err)) {
+        resetMongoClient();
+        await new Promise((r) => setTimeout(r, 150));
+        continue;
+      }
+      throw err;
+    }
   }
 }
 
+const RETRYABLE_COLLECTION_METHODS = new Set([
+  "findOne",
+  "insertOne",
+  "insertMany",
+  "updateOne",
+  "updateMany",
+  "replaceOne",
+  "findOneAndUpdate",
+  "findOneAndDelete",
+  "findOneAndReplace",
+  "deleteOne",
+  "deleteMany",
+  "countDocuments",
+  "estimatedDocumentCount",
+  "distinct",
+]);
+
+function createResilientCollection(colName, colOptions) {
+  return new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (typeof prop === "string" && RETRYABLE_COLLECTION_METHODS.has(prop)) {
+          return async (...args) => {
+            for (let attempt = 0; attempt < 2; attempt++) {
+              try {
+                const db = await getDb();
+                const col = db.collection(colName, colOptions);
+                return await col[prop](...args);
+              } catch (err) {
+                if (attempt === 0 && isMongoTransientError(err)) {
+                  resetMongoClient();
+                  await new Promise((r) => setTimeout(r, 150));
+                  continue;
+                }
+                throw err;
+              }
+            }
+          };
+        }
+        const liveCol = getHealthyClient().db(dbName).collection(colName, colOptions);
+        const value = liveCol[prop];
+        return typeof value === "function" ? value.bind(liveCol) : value;
+      },
+    }
+  );
+}
+
+// Live Proxy for Better Auth mongodbAdapter(db) so it NEVER gets stuck on a closed topology
 export function getSyncDb() {
-  return mongoClient.db(dbName);
+  return new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (prop === "collection") {
+          return (colName, colOptions) => createResilientCollection(colName, colOptions);
+        }
+        const liveDb = getHealthyClient().db(dbName);
+        const value = liveDb[prop];
+        return typeof value === "function" ? value.bind(liveDb) : value;
+      },
+    }
+  );
+}
+
+export function normalizeBdMobile(raw) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (digits.startsWith("880") && digits.length === 13) {
+    return digits.slice(2);
+  }
+  if (digits.startsWith("1") && digits.length === 10) {
+    return "0" + digits;
+  }
+  return digits;
 }
 
 export async function getNextNumericUserId() {
-  const db = await getDb();
-  const res = await db.collection("counters").findOneAndUpdate(
-    { _id: "user_numeric_id" },
-    { $inc: { seq: 1 } },
-    { upsert: true, returnDocument: "after" }
-  );
-  if (!res || res.seq < 10000) {
-    await db.collection("counters").updateOne(
+  return withMongoRetry(async (db) => {
+    const res = await db.collection("counters").findOneAndUpdate(
       { _id: "user_numeric_id" },
-      { $set: { seq: 34408 } },
-      { upsert: true }
+      { $inc: { seq: 1 } },
+      { upsert: true, returnDocument: "after" }
     );
-    return 34408;
-  }
-  return res.seq;
-}
-export function normalizeBdMobile(raw) {
-  if (!raw) return "";
-  const bnMap = { "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9" };
-  let digits = String(raw).replace(/[০-৯]/g, (d) => bnMap[d]).replace(/\D/g, "");
-  if (digits.startsWith("880") && digits.length === 13) digits = "0" + digits.slice(3);
-  else if (digits.startsWith("88") && digits.length === 13) digits = digits.slice(2);
-  else if (digits.length === 10 && digits.startsWith("1")) digits = "0" + digits;
-  return digits;
+    if (!res || res.seq < 10000) {
+      await db.collection("counters").updateOne(
+        { _id: "user_numeric_id" },
+        { $set: { seq: 34408 } },
+        { upsert: true }
+      );
+      return 34408;
+    }
+    return res.seq;
+  });
 }
