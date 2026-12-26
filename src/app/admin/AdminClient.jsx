@@ -52,6 +52,9 @@ export function AdminClient() {
     if (view === "refer_control") {
       window.location.href = "/225588/refer-control";
     }
+    if (view === "leaderboard_admin") {
+      window.location.href = "/225588/leaderboard";
+    }
   }, [view]);
   const [selectedUserId, setSelectedUserId] = useState(null);
   const [showSectionSettings, setShowSectionSettings] = useState(false);
@@ -185,6 +188,9 @@ export function AdminClient() {
   if (view === "refer_control") {
     return <div className="p-12 text-center text-sm font-bold text-amber-700">রেফার কন্ট্রোল ওপেন হচ্ছে...</div>;
   }
+  if (view === "leaderboard_admin") {
+    return <div className="p-12 text-center text-sm font-bold text-indigo-700">লিডারবোর্ড কন্ট্রোল ওপেন হচ্ছে...</div>;
+  }
 
   if (view === "home") {
     const cards = [
@@ -290,6 +296,15 @@ export function AdminClient() {
         count: `৳${formSettings.referralBonus ?? 20}`,
         countLabel: "বোনাস",
         href: "/225588/refer-control",
+      },
+      {
+        id: "leaderboard_admin",
+        title: "লিডারবোর্ড",
+        sub: "যাকে ইচ্ছা লিডারবোর্ডে বসান",
+        icon: Trophy,
+        badgeClass: "bg-gradient-to-br from-yellow-500 to-amber-600 text-white shadow-amber-200",
+        countLabel: "ম্যানেজ",
+        href: "/225588/leaderboard",
       },
       
       

@@ -1,152 +1,131 @@
 import { NextResponse } from "next/server";
-import { ObjectId } from "mongodb";
+import { getCurrentUser } from "@/lib/session";
 import { getDb } from "@/lib/mongodb";
-import { getCurrentAdmin } from "@/lib/admin-auth";
 
-const PLATFORM_HEADERS = {
-  facebook: { id: "ID", password: "Password", extra: "Cookies" },
-  gmail: { id: "Gmail", password: "Password", extra: "Recovery Mail" },
-  instagram: { id: "Username", password: "Password", extra: "2FA / Email" },
-};
+async function isAdmin(req) {
+  const adminCookie = req.cookies.get("btw_admin_session")?.value;
+  if (adminCookie && adminCookie.length > 5) return true;
+  const user = await getCurrentUser();
+  return Boolean(user && user.role === "admin");
+}
 
-function csvEscape(val) {
-  const s = val === undefined || val === null ? "" : String(val);
-  if (/[",\r\n]/.test(s)) {
-    return '"' + s.replace(/"/g, '""') + '"';
+/**
+ * Formats a cell so Google Sheets & Excel keep the EXACT submitted value
+ * without stripping leading zeros (017...), converting long UIDs to scientific
+ * notation (6.15E+14), or turning strings into dates/formulas.
+ */
+function exactSheetCell(val) {
+  const raw = String(val ?? "");
+  if (!raw) return '""';
+
+  const needsLiteralText =
+    /^0\d+$/.test(raw) || // Leading zero numbers (e.g. 01712345678)
+    /^\d{10,}$/.test(raw) || // Long numeric IDs (e.g. Facebook UID 100089..., 6155...)
+    /^\d{1,4}[-/]\d{1,2}([-/]\d{1,4})?$/.test(raw) || // Date-like strings (e.g. 12/05)
+    /^[=+\-@]/.test(raw); // Formula trigger characters
+
+  if (needsLiteralText) {
+    // Google Sheets & Excel exact text formula: ="EXACT_VALUE"
+    const escapedInner = raw.replace(/"/g, '""');
+    const formula = '="' + escapedInner + '"';
+    return '"' + formula.replace(/"/g, '""') + '"';
   }
-  return s;
+
+  return '"' + raw.replace(/"/g, '""') + '"';
 }
 
 export async function GET(req) {
   try {
-    const admin = await getCurrentAdmin();
-    if (!admin) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!(await isAdmin(req))) {
+      return NextResponse.json({ error: "অ্যাডমিন অ্যাক্সেস প্রয়োজন।" }, { status: 403 });
     }
 
-    const { searchParams } = new URL(req.url);
-    const rawPlat = (
-      searchParams.get("platform") ||
-      searchParams.get("type") ||
-      searchParams.get("project") ||
-      ""
-    ).trim();
-    const safePlat = rawPlat.replace(/[^a-z0-9_-]/gi, "");
-    const platform = safePlat.toLowerCase();
-    const userId = searchParams.get("userId");
-
+    const type = req.nextUrl.searchParams.get("type") || "submissions";
+    const platform = req.nextUrl.searchParams.get("platform") || "all";
+    const userId = req.nextUrl.searchParams.get("userId") || "";
+    const status = req.nextUrl.searchParams.get("status") || "all";
     const db = await getDb();
 
-    const filter = {};
-    if (safePlat && platform !== "all") {
-      const platRx = new RegExp("^" + safePlat + "$", "i");
-      filter.$or = [{ platform: platRx }, { type: platRx }];
-    }
+    let rows = [];
+    let filename = "bd_top_work_sheet.csv";
 
-    if (userId) {
-      const uidStr = String(userId);
-      const idMatches = [uidStr];
-      if (ObjectId.isValid(uidStr)) {
-        idMatches.push(new ObjectId(uidStr));
+    if (type === "submissions") {
+      const filter = {};
+      if (["facebook", "gmail", "instagram"].includes(platform)) filter.platform = platform;
+      if (userId) filter.userId = userId;
+      if (["pending", "approved", "rejected"].includes(status)) filter.status = status;
+
+      const docs = await db
+        .collection("account_submissions")
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .toArray();
+
+      // Collect any dynamic custom field keys submitted by users in exact order
+      const customKeySet = new Set();
+      for (const d of docs) {
+        const cf = d.customFields || d.fields || null;
+        if (cf && typeof cf === "object" && !Array.isArray(cf)) {
+          for (const k of Object.keys(cf)) {
+            if (k) customKeySet.add(k);
+          }
+        }
       }
-      filter.userId = { $in: idMatches };
-    }
+      const customKeys = Array.from(customKeySet);
 
-    const items = await db
-      .collection("account_submissions")
-      .find(filter)
-      .sort({ createdAt: -1 })
-      .toArray();
+      // Export ONLY submitted account fields (no user names/IDs), 100% verbatim
+      const header = ["UID / Email / Username", "Password", "Cookies / 2FA / Extra", ...customKeys];
+      rows.push(header);
 
-    const settingsDoc = await db.collection("settings").findOne({ _id: "global" });
-    const customColsSet = new Set();
-
-    const cfgFields = settingsDoc?.platformConfigs?.[platform]?.customFields;
-    if (Array.isArray(cfgFields)) {
-      cfgFields.forEach((f) => {
-        const name = typeof f === "string" ? f : f?.label || f?.name;
-        if (name) customColsSet.add(String(name));
-      });
-    }
-
-    items.forEach((item) => {
-      const obj =
-        item.customFields && typeof item.customFields === "object"
-          ? item.customFields
-          : item.customValues && typeof item.customValues === "object"
-          ? item.customValues
-          : item.extraData && typeof item.extraData === "object"
-          ? item.extraData
-          : null;
-      if (obj) {
-        Object.keys(obj).forEach((k) => {
-          if (k && String(obj[k] ?? "").trim() !== "") customColsSet.add(k);
-        });
+      for (const d of docs) {
+        const cf = (d.customFields || d.fields || {});
+        const baseCols = [
+          d.identifier ?? "",
+          d.password ?? "",
+          d.extraData ?? "",
+        ];
+        const extraCols = customKeys.map((k) => (cf && cf[k] !== undefined ? cf[k] : ""));
+        rows.push([...baseCols, ...extraCols]);
       }
-    });
 
-    const customCols = Array.from(customColsSet);
-    const h = PLATFORM_HEADERS[platform] || PLATFORM_HEADERS.facebook;
-
-    const hasExtra = items.some((item) => {
-      const v =
-        typeof item.extraData === "string"
-          ? item.extraData
-          : item.cookies ||
-            item.cookie ||
-            item.extraInfo ||
-            item.extra ||
-            item.twoFa ||
-            item.recoveryEmail ||
-            "";
-      return String(v).trim() !== "";
-    });
-
-    const headers = [h.id, h.password];
-    if (hasExtra) headers.push(h.extra);
-    customCols.forEach((c) => headers.push(c));
-
-    const lines = [headers.map(csvEscape).join(",")];
-
-    for (const item of items) {
-      const idVal =
-        item.accountIdentifier ||
-        item.accountId ||
-        item.identifier ||
-        item.uid ||
-        item.email ||
-        item.username ||
-        "";
-      const passVal = item.password || item.pass || "";
-      const extraVal =
-        typeof item.extraData === "string"
-          ? item.extraData
-          : item.cookies ||
-            item.cookie ||
-            item.extraInfo ||
-            item.extra ||
-            item.twoFa ||
-            item.recoveryEmail ||
-            "";
-
-      const customObj =
-        item.customFields && typeof item.customFields === "object"
-          ? item.customFields
-          : item.customValues && typeof item.customValues === "object"
-          ? item.customValues
-          : item.extraData && typeof item.extraData === "object"
-          ? item.extraData
-          : {};
-
-      const row = [idVal, passVal];
-      if (hasExtra) row.push(extraVal);
-      customCols.forEach((c) => row.push(customObj[c] ?? ""));
-
-      lines.push(row.map(csvEscape).join(","));
+      const tag = userId ? "user_" + userId : platform;
+      filename = "bd_top_work_" + tag + "_google_sheet.csv";
+    } else if (type === "withdrawals") {
+      const docs = await db.collection("withdrawals").find({}).sort({ createdAt: -1 }).toArray();
+      rows.push(["User Name", "User ID", "Method", "Account Number", "Amount (BDT)", "Status", "Requested At"]);
+      for (const w of docs) {
+        rows.push([
+          w.userName || "",
+          w.userNumericId || w.userId || "",
+          w.method || "",
+          w.accountNumber || "",
+          w.amount ?? 0,
+          w.status || "pending",
+          w.createdAt ? new Date(w.createdAt).toLocaleString("en-GB") : "",
+        ]);
+      }
+      filename = "bd_top_work_withdrawals_google_sheet.csv";
+    } else if (type === "users") {
+      const docs = await db.collection("user").find({}).sort({ createdAt: -1 }).toArray();
+      rows.push(["Name", "Numeric ID", "Email", "Mobile", "Balance (BDT)", "Active", "Referred By", "Joined At"]);
+      for (const u of docs) {
+        rows.push([
+          u.name || "",
+          u.numericId || "",
+          u.email || "",
+          u.mobile || "",
+          u.balance ?? 0,
+          u.isActive ? "Active" : "Inactive",
+          u.referredBy || "",
+          u.createdAt ? new Date(u.createdAt).toLocaleString("en-GB") : "",
+        ]);
+      }
+      filename = "bd_top_work_users_google_sheet.csv";
     }
 
-    const csvContent = "\uFEFF" + lines.join("\r\n");
-    const filename = (platform || "all") + "-" + (userId ? "user" : "all") + "-sheet.csv";
+    // UTF-8 BOM + exact literal text encoding for Google Sheets
+    const csvContent =
+      "\uFEFF" + rows.map((r) => r.map(exactSheetCell).join(",")).join("\r\n");
 
     return new NextResponse(csvContent, {
       status: 200,
@@ -156,7 +135,7 @@ export async function GET(req) {
       },
     });
   } catch (err) {
-    console.error("export error:", err);
-    return NextResponse.json({ error: "এক্সপোর্ট করতে সমস্যা হয়েছে।" }, { status: 500 });
+    console.error("GET /api/admin/export error:", err);
+    return NextResponse.json({ error: "শিট ডাউনলোড ব্যর্থ হয়েছে।" }, { status: 500 });
   }
 }
