@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getCurrentAdmin, hashAdminPassword } from "@/lib/admin-auth";
 import { getDb } from "@/lib/mongodb";
-import { creditReferralBonusIfEligible } from "@/lib/referral-bonus";
 import { getSiteSettings } from "@/lib/settings";
 export async function GET() {
     try {
@@ -223,7 +222,23 @@ export async function POST(req) {
                     ? { _id: new ObjectId(String(act.userId)) }
                     : { numericId: Number(act.userNumericId) };
                 const targetUser = await db.collection("user").findOneAndUpdate(targetFilter, { $set: { isActive: true } }, { returnDocument: "after" });
-                await creditReferralBonusIfEligible(db, targetUser, settings);
+                if (targetUser?.referredBy) {
+                    const refUser = await db.collection("user").findOne({
+                        $or: [{ referralCode: String(targetUser.referredBy) }, { numericId: Number(targetUser.referredBy) || -1 }],
+                    });
+                    if (refUser) {
+                        await db.collection("user").updateOne({ _id: refUser._id }, { $inc: { balance: (settings.referralEnabled === false || refUser?.referralBlocked ? 0 : (refUser?.customReferralBonus != null ? Number(refUser.customReferralBonus) : Number(settings.referralBonus ?? 20))) } });
+                        await db.collection("transactions").insertOne({
+                            userId: String(refUser._id),
+                            type: "credit",
+                            source: "referral_bonus",
+                            amount: settings.referralBonus,
+                            note: `রেফারেল বোনাস (${targetUser.name} #${targetUser.numericId})`,
+                            createdAt: new Date(),
+                        });
+                    }
+                }
+            }
             return NextResponse.json({ success: true });
         }
         // 4. Approve / Reject Microjob Submission
@@ -284,11 +299,6 @@ export async function POST(req) {
             if (Object.keys(updates).length > 0) {
                 await db.collection("user").updateOne({ _id: new ObjectId(id) }, { $set: updates });
             }
-      if (updates.isActive === true) {
-        const updatedUserForRef = await db.collection("user").findOne({ _id: new ObjectId(id) });
-        const curSettings = (await db.collection("site_settings").findOne({ _id: "global" })) || {};
-        await creditReferralBonusIfEligible(db, updatedUserForRef, curSettings);
-      }
             if (body.balanceDelta !== undefined && Number(body.balanceDelta) !== 0) {
                 const delta = Number(body.balanceDelta);
                 await db.collection("user").updateOne({ _id: new ObjectId(id) }, { $inc: { balance: delta } });
